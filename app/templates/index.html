@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>CloudVault | Cloud Storage</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body data-files='{{ files | default([]) | tojson }}'>
+
+<div class="dashboard">
+
+    <!-- ================= SIDEBAR ================= -->
+
+    <aside class="sidebar">
+
+        <div class="logo">
+            <div class="logo-icon">C</div>
+            <h2>CloudVault</h2>
+        </div>
+
+        <p class="menu-label">WORKSPACE</p>
+
+        <nav>
+
+            <a href="#" class="nav-link active" data-page="Overview">
+                <span>▦</span> Overview
+            </a>
+
+            <a href="#" class="nav-link" data-page="My Files">
+                <span>▤</span> My Files
+            </a>
+
+            <a href="#" class="nav-link" data-page="Shared Files">
+                <span>↗</span> Shared Files
+            </a>
+
+            <a href="#" class="nav-link" data-page="Recent">
+                <span>◷</span> Recent
+            </a>
+
+            <a href="#" class="nav-link" data-page="Starred">
+                <span>★</span> Starred
+            </a>
+
+            <a href="#" class="nav-link" data-page="Trash">
+                <span>▧</span> Trash
+            </a>
+
+        </nav>
+
+
+        <div class="sidebar-bottom">
+
+            <p class="menu-label">PREFERENCES</p>
+
+            <a href="#" class="nav-link" data-page="Settings">
+                <span>⚙</span> Settings
+            </a>
+
+
+            <div class="storage-mini">
+
+                <div class="storage-heading">
+                    <span>Local Storage</span>
+                    <span id="storagePercentage">0%</span>
+                </div>
+
+                <div class="progress-bar">
+                    <div class="progress-fill"
+                         id="storageProgress"></div>
+                </div>
+
+                <p id="storageText">{{ total_storage | default('0 Bytes') }} used</p>
+
+            </div>
+
+
+            <div class="profile">
+
+                <div class="avatar">U</div>
+
+                <div>
+                    <h4>My Account</h4>
+                    <p>CloudVault User</p>
+                </div>
+
+            </div>
+
+        </div>
+
+    </aside>
+
+
+    <!-- ================= MAIN CONTENT ================= -->
+
+    <main class="main-content">
+
+
+        <!-- TOP HEADER -->
+
+        <header class="topbar">
+
+            <div>
+                <p class="breadcrumb" id="breadcrumb">
+                    Workspace / Overview
+                </p>
+            </div>
+
+            <div class="header-actions">
+
+                <div class="search-box">
+
+                    <span>⌕</span>
+
+                    <input type="text"
+                           id="searchInput"
+                           placeholder="Search your files...">
+
+                </div>
+
+                <button class="notification" type="button">
+                    ♧
+                </button>
+
+                <div class="user-avatar">U</div>
+
+            </div>
+
+        </header>
+
+
+        <!-- ================= OVERVIEW PAGE ================= -->
+
+        <div id="overviewPage">
+
+            <!-- WELCOME -->
+
+            <section class="welcome-section">
+
+                <div>
+
+                    <p class="eyebrow">
+                        YOUR PERSONAL CLOUD SPACE
+                    </p>
+
+                    <h1>Welcome to CloudVault</h1>
+
+                    <p class="subtitle">
+                        Store, manage and access your files securely
+                        from anywhere.
+                    </p>
+
+                </div>
+
+                <button class="primary-button"
+                        id="topUploadButton"
+                        type="button">
+
+                    + Upload File
+
+                </button>
+
+            </section>
+
+
+            <!-- STATISTICS -->
+
+            <section class="stats-grid">
+
+                <div class="stat-card">
+
+                    <div class="stat-top">
+                        <span>Total Files</span>
+                        <div class="stat-icon blue">▤</div>
+                    </div>
+
+                    <h2 id="totalFiles">{{ total_files | default(0) }}</h2>
+
+                    <p class="stat-description">
+                        Files stored in vault
+                    </p>
+
+                </div>
+
+
+                <div class="stat-card">
+
+                    <div class="stat-top">
+                        <span>Storage Used</span>
+                        <div class="stat-icon purple">◫</div>
+                    </div>
+
+                    <h2 id="totalStorage">{{ total_storage | default('0 Bytes') }}</h2>
+
+                    <p class="stat-description">
+                        Total stored file size
+                    </p>
+
+                </div>
+
+
+                <div class="stat-card">
+
+                    <div class="stat-top">
+                        <span>Shared Files</span>
+                        <div class="stat-icon green">↗</div>
+                    </div>
+
+                    <h2 id="sharedFilesCount">0</h2>
+
+                    <p class="stat-description">
+                        Files shared with others
+                    </p>
+
+                </div>
+
+
+                <div class="stat-card">
+
+                    <div class="stat-top">
+                        <span>Storage Mode</span>
+                        <div class="stat-icon orange">⟳</div>
+                    </div>
+
+                    <h2 class="backup-status">Local</h2>
+
+                    <p class="stat-description">
+                        Ready for AWS S3 sync
+                    </p>
+
+                </div>
+
+            </section>
+
+
+            <!-- UPLOAD AREA -->
+
+            <section class="upload-section">
+
+                <div class="section-heading">
+
+                    <div>
+                        <h2>Upload your files</h2>
+
+                        <p>
+                            Keep your important files in one secure place (Max 10 MB).
+                        </p>
+                    </div>
+
+                </div>
+
+                <form id="uploadForm"
+                      action="{{ url_for('main.upload_file') }}"
+                      method="POST"
+                      enctype="multipart/form-data">
+
+                    <input type="file"
+                           id="fileInput"
+                           name="file"
+                           hidden>
+
+                    <div class="upload-box" id="uploadBox">
+
+                        <div class="upload-icon">↑</div>
+
+                        <h3 id="dropTitle">Drag and drop your file here</h3>
+
+                        <p>
+                            or click the button below to browse your computer
+                        </p>
+
+                        <button class="secondary-button"
+                                id="browseButton"
+                                type="button">
+
+                            Browse File
+
+                        </button>
+
+                        <span class="file-note">
+                            Documents, Images and PDFs (Up to 10 MB)
+                        </span>
+
+                    </div>
+
+                </form>
+
+                <!-- FLASH MESSAGES FROM FLASK -->
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        {% set last_category, last_message = messages[-1] %}
+                        <p id="uploadMessage"
+                           class="upload-message {{ 'msg-error' if last_category == 'error' else 'msg-success' }}"
+                           aria-live="polite">
+                            {{ last_message }}
+                        </p>
+                    {% else %}
+                        <p id="uploadMessage"
+                           class="upload-message"
+                           aria-live="polite">
+                        </p>
+                    {% endif %}
+                {% endwith %}
+
+            </section>
+
+        </div>
+
+
+        <!-- ================= FILES PAGE ================= -->
+
+        <section class="files-section" id="filesPage">
+
+            <div class="section-heading">
+
+                <div>
+                    <h2 id="filesHeading">Recent Files</h2>
+
+                    <p id="filesDescription">
+                        Your uploaded files stored on the server.
+                    </p>
+                </div>
+
+                <button class="view-all"
+                        id="clearFiles"
+                        type="button">
+
+                    Clear View
+
+                </button>
+
+            </div>
+
+
+            <div class="table-container">
+
+                <table>
+
+                    <thead>
+                        <tr>
+                            <th>FILE NAME</th>
+                            <th>FILE TYPE</th>
+                            <th>FILE SIZE</th>
+                            <th>DATE MODIFIED</th>
+                            <th>ACTION</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="fileTableBody">
+
+                        <tr>
+                            <td colspan="5" class="empty-state">
+                                <div class="empty-icon">▤</div>
+
+                                <h3>No files uploaded yet</h3>
+
+                                <p>
+                                    Select a file to get started
+                                    with CloudVault.
+                                </p>
+                            </td>
+                        </tr>
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </section>
+
+
+        <!-- ================= OTHER PAGES ================= -->
+
+        <section class="navigation-page" id="navigationPage" hidden>
+
+            <div class="section-heading">
+
+                <div>
+                    <h2 id="navigationTitle">Shared Files</h2>
+
+                    <p id="navigationDescription">
+                        Manage your files.
+                    </p>
+                </div>
+
+            </div>
+
+
+            <div class="navigation-empty">
+
+                <div class="empty-icon" id="navigationIcon">▤</div>
+
+                <h3 id="navigationEmptyTitle">
+                    Nothing here yet
+                </h3>
+
+                <p id="navigationEmptyDescription">
+                    Your content will appear here.
+                </p>
+
+            </div>
+
+        </section>
+
+
+        <!-- FOOTER -->
+
+        <footer>
+
+            <p>
+                © 2026 CloudVault. Store Smart. Stay Secure.
+            </p>
+
+            <p>
+                Secure Cloud Storage Platform
+            </p>
+
+        </footer>
+
+    </main>
+
+</div>
+
+
+<!-- ================= JAVASCRIPT ================= -->
+
+<script>
+
+    // ------------------------------------
+    // 1. GET HTML ELEMENTS
+    // ------------------------------------
+
+    const uploadForm = document.getElementById("uploadForm");
+    const fileInput = document.getElementById("fileInput");
+    const browseButton = document.getElementById("browseButton");
+    const topUploadButton = document.getElementById("topUploadButton");
+    const uploadBox = document.getElementById("uploadBox");
+    const dropTitle = document.getElementById("dropTitle");
+    const uploadMessage = document.getElementById("uploadMessage");
+    const searchInput = document.getElementById("searchInput");
+    const fileTableBody = document.getElementById("fileTableBody");
+    const overviewPage = document.getElementById("overviewPage");
+    const filesPage = document.getElementById("filesPage");
+    const navigationPage = document.getElementById("navigationPage");
+    const breadcrumb = document.getElementById("breadcrumb");
+    const navLinks = document.querySelectorAll(".nav-link");
+
+
+    // ------------------------------------
+    // 2. LOAD REAL FILES FROM FLASK BACKEND
+    // ------------------------------------
+
+    const serverFiles = JSON.parse(document.body.dataset.files || "[]");
+    let starredNames = JSON.parse(localStorage.getItem("cloudvault_starred") || "[]");
+    let trashedNames = JSON.parse(localStorage.getItem("cloudvault_trashed") || "[]");
+
+    let storedFiles = serverFiles.map(function(f) {
+        return {
+            name: f.name,
+            type: f.type,
+            size: f.size,
+            sizeBytes: Number(f.size_bytes) || 0,
+            modified: f.modified,
+            timestamp: Number(f.timestamp) || 0,
+            starred: starredNames.includes(f.name),
+            trashed: trashedNames.includes(f.name)
+        };
+    });
+
+    let currentPage = "Overview";
+
+    function syncLocalFlags() {
+        localStorage.setItem(
+            "cloudvault_starred",
+            JSON.stringify(storedFiles.filter(function(f) { return f.starred; }).map(function(f) { return f.name; }))
+        );
+        localStorage.setItem(
+            "cloudvault_trashed",
+            JSON.stringify(storedFiles.filter(function(f) { return f.trashed; }).map(function(f) { return f.name; }))
+        );
+    }
+
+    // Prune stale localStorage flags for files already deleted on server
+    syncLocalFlags();
+
+
+    // ------------------------------------
+    // 3. PAGE INFORMATION
+    // ------------------------------------
+
+    const pageInformation = {
+        "Shared Files": {
+            icon: "↗",
+            description: "Files shared with other users.",
+            title: "No shared files yet",
+            message: "Files shared with you will appear here."
+        },
+        "Starred": {
+            icon: "★",
+            description: "Your favourite files in one place.",
+            title: "No starred files yet",
+            message: "Mark your important files as starred to find them here."
+        },
+        "Trash": {
+            icon: "▧",
+            description: "Manage your deleted files.",
+            title: "Trash is empty",
+            message: "Files moved to trash will appear here."
+        },
+        "Settings": {
+            icon: "⚙",
+            description: "Manage your CloudVault preferences.",
+            title: "Settings coming soon",
+            message: "Your account and storage preferences will appear here."
+        }
+    };
+
+
+    // ------------------------------------
+    // 4. FILE SIZE FORMAT
+    // ------------------------------------
+
+    function formatFileSize(bytes) {
+        if (!bytes || bytes === 0) return "0 Bytes";
+        const units = ["Bytes", "KB", "MB", "GB"];
+        const index = Math.floor(Math.log(bytes) / Math.log(1024));
+        return (bytes / Math.pow(1024, index)).toFixed(2) + " " + units[index];
+    }
+
+
+    // ------------------------------------
+    // 5. OPEN FILE SELECTOR & AUTO-SUBMIT TO FLASK
+    // ------------------------------------
+
+    function openFileSelector() {
+        fileInput.click();
+    }
+
+    browseButton.addEventListener("click", openFileSelector);
+    topUploadButton.addEventListener("click", openFileSelector);
+
+    uploadBox.addEventListener("click", function(event) {
+        if (event.target.closest("button")) return;
+        openFileSelector();
+    });
+
+    fileInput.addEventListener("change", function() {
+        if (fileInput.files && fileInput.files.length > 0) {
+            dropTitle.textContent = "Uploading " + fileInput.files[0].name + "...";
+            uploadForm.submit();
+        }
+    });
+
+
+    // ------------------------------------
+    // 6. DRAG AND DROP TO FLASK
+    // ------------------------------------
+
+    uploadBox.addEventListener("dragover", function(event) {
+        event.preventDefault();
+        uploadBox.classList.add("drag-active");
+    });
+
+    uploadBox.addEventListener("dragleave", function() {
+        uploadBox.classList.remove("drag-active");
+    });
+
+    uploadBox.addEventListener("drop", function(event) {
+        event.preventDefault();
+        uploadBox.classList.remove("drag-active");
+
+        if (event.dataTransfer && event.dataTransfer.files.length > 0) {
+            const droppedFile = event.dataTransfer.files[0];
+            try {
+                const dt = new DataTransfer();
+                dt.items.add(droppedFile);
+                fileInput.files = dt.files;
+            } catch (err) {
+                fileInput.files = event.dataTransfer.files;
+            }
+
+            dropTitle.textContent = "Uploading " + droppedFile.name + "...";
+            uploadForm.submit();
+        }
+    });
+
+
+    // ------------------------------------
+    // 7. UPDATE STATISTICS
+    // ------------------------------------
+
+    function updateStatistics() {
+        const activeFiles = storedFiles.filter(function(item) { return !item.trashed; });
+        const totalSize = activeFiles.reduce(function(total, item) { return total + item.sizeBytes; }, 0);
+
+        document.getElementById("totalFiles").textContent = activeFiles.length;
+        document.getElementById("totalStorage").textContent = formatFileSize(totalSize);
+        document.getElementById("sharedFilesCount").textContent = "0";
+        document.getElementById("storageText").textContent = formatFileSize(totalSize) + " used";
+
+        const limit = 100 * 1024 * 1024;
+        const percentage = Math.min((totalSize / limit) * 100, 100);
+
+        document.getElementById("storagePercentage").textContent = percentage.toFixed(1) + "%";
+        document.getElementById("storageProgress").style.width = percentage + "%";
+    }
+
+
+    // ------------------------------------
+    // 8. DISPLAY FILES (WITH DOWNLOAD & DELETE)
+    // ------------------------------------
+
+    function renderFiles() {
+        const searchTerm = searchInput.value.toLowerCase();
+
+        let filteredFiles = storedFiles.filter(function(item) {
+            const matchesSearch = item.name.toLowerCase().includes(searchTerm);
+
+            if (currentPage === "Trash") {
+                return item.trashed && matchesSearch;
+            }
+            if (item.trashed) {
+                return false;
+            }
+            if (currentPage === "Starred") {
+                return item.starred && matchesSearch;
+            }
+            return matchesSearch;
+        });
+
+        if (currentPage === "Recent" || currentPage === "Overview") {
+            filteredFiles.sort(function(a, b) { return b.timestamp - a.timestamp; });
+        }
+
+        fileTableBody.innerHTML = "";
+
+        if (filteredFiles.length === 0) {
+            let emptyTitle = "No files uploaded yet";
+            let emptyMessage = "Upload a file or try another search.";
+
+            if (currentPage === "Starred") {
+                emptyTitle = "No starred files";
+                emptyMessage = "Star a file to find it here.";
+            }
+            if (currentPage === "Trash") {
+                emptyTitle = "Trash is empty";
+                emptyMessage = "Deleted files will appear here.";
+            }
+
+            fileTableBody.innerHTML =
+                '<tr>' +
+                    '<td colspan="5" class="empty-state">' +
+                        '<div class="empty-icon">▤</div>' +
+                        '<h3>' + emptyTitle + '</h3>' +
+                        '<p>' + emptyMessage + '</p>' +
+                    '</td>' +
+                '</tr>';
+        }
+
+        filteredFiles.forEach(function(item) {
+            const row = document.createElement("tr");
+
+            const nameCell = document.createElement("td");
+            nameCell.textContent = "📄 " + item.name;
+
+            const typeCell = document.createElement("td");
+            typeCell.textContent = item.type;
+
+            const sizeCell = document.createElement("td");
+            sizeCell.textContent = item.size;
+
+            const dateCell = document.createElement("td");
+            dateCell.textContent = item.modified;
+
+            const actionCell = document.createElement("td");
+
+            if (currentPage === "Trash") {
+                const restoreButton = document.createElement("button");
+                restoreButton.textContent = "Restore";
+                restoreButton.className = "remove-button";
+                restoreButton.type = "button";
+                restoreButton.addEventListener("click", function() {
+                    item.trashed = false;
+                    syncLocalFlags();
+                    renderFiles();
+                    if (uploadMessage) {
+                        uploadMessage.className = "upload-message msg-success";
+                        uploadMessage.textContent = "File restored successfully.";
+                    }
+                });
+
+                const permDeleteForm = document.createElement("form");
+                permDeleteForm.action = "/delete/" + encodeURIComponent(item.name);
+                permDeleteForm.method = "POST";
+                permDeleteForm.style.display = "inline";
+
+                const deleteButton = document.createElement("button");
+                deleteButton.textContent = "Delete Permanently";
+                deleteButton.className = "remove-button";
+                deleteButton.type = "submit";
+                deleteButton.style.marginLeft = "5px";
+                deleteButton.addEventListener("click", function(e) {
+                    if (!confirm("Permanently delete '" + item.name + "' from server?")) {
+                        e.preventDefault();
+                    }
+                });
+
+                permDeleteForm.appendChild(deleteButton);
+                actionCell.append(restoreButton, permDeleteForm);
+
+            } else {
+                const downloadLink = document.createElement("a");
+                downloadLink.href = "/download/" + encodeURIComponent(item.name);
+                downloadLink.textContent = "Download";
+                downloadLink.className = "remove-button";
+                downloadLink.style.textDecoration = "none";
+                downloadLink.style.display = "inline-block";
+
+                const starButton = document.createElement("button");
+                starButton.textContent = item.starred ? "★ Starred" : "☆ Star";
+                starButton.className = "remove-button";
+                starButton.type = "button";
+                starButton.style.marginLeft = "5px";
+                starButton.addEventListener("click", function() {
+                    item.starred = !item.starred;
+                    syncLocalFlags();
+                    renderFiles();
+                });
+
+                const deleteForm = document.createElement("form");
+                deleteForm.action = "/delete/" + encodeURIComponent(item.name);
+                deleteForm.method = "POST";
+                deleteForm.style.display = "inline";
+
+                const deleteButton = document.createElement("button");
+                deleteButton.textContent = "Delete";
+                deleteButton.className = "remove-button";
+                deleteButton.type = "submit";
+                deleteButton.style.marginLeft = "5px";
+                deleteButton.addEventListener("click", function(e) {
+                    if (!confirm("Delete '" + item.name + "' permanently?")) {
+                        e.preventDefault();
+                    }
+                });
+
+                deleteForm.appendChild(deleteButton);
+                actionCell.append(downloadLink, starButton, deleteForm);
+            }
+
+            row.append(nameCell, typeCell, sizeCell, dateCell, actionCell);
+            fileTableBody.appendChild(row);
+        });
+
+        updateStatistics();
+    }
+
+
+    // ------------------------------------
+    // 9. SEARCH & PAGE NAVIGATION
+    // ------------------------------------
+
+    searchInput.addEventListener("input", function() {
+        renderFiles();
+    });
+
+    document.getElementById("clearFiles").addEventListener("click", function() {
+        if (!confirm("Move all visible files to Trash view?")) return;
+        storedFiles.forEach(function(item) {
+            if (!item.trashed) {
+                if (currentPage === "Starred" && !item.starred) return;
+                item.trashed = true;
+            }
+        });
+        syncLocalFlags();
+        renderFiles();
+    });
+
+    function showPage(page) {
+        currentPage = page;
+
+        navLinks.forEach(function(link) {
+            link.classList.toggle("active", link.dataset.page === page);
+        });
+
+        overviewPage.hidden = true;
+        filesPage.hidden = true;
+        navigationPage.hidden = true;
+
+        breadcrumb.textContent = "Workspace / " + page;
+
+        if (page === "Overview") {
+            overviewPage.hidden = false;
+            filesPage.hidden = false;
+            document.getElementById("filesHeading").textContent = "Recent Files";
+            document.getElementById("filesDescription").textContent = "Your uploaded files stored on the server.";
+            document.getElementById("clearFiles").hidden = true;
+        } else if (page === "My Files") {
+            filesPage.hidden = false;
+            document.getElementById("filesHeading").textContent = "My Files";
+            document.getElementById("filesDescription").textContent = "All files currently stored in CloudVault.";
+            document.getElementById("clearFiles").hidden = false;
+        } else if (page === "Recent") {
+            filesPage.hidden = false;
+            document.getElementById("filesHeading").textContent = "Recent Files";
+            document.getElementById("filesDescription").textContent = "Most recently uploaded files.";
+            document.getElementById("clearFiles").hidden = false;
+        } else if (page === "Starred") {
+            filesPage.hidden = false;
+            document.getElementById("filesHeading").textContent = "Starred Files";
+            document.getElementById("filesDescription").textContent = "Your favourite files.";
+            document.getElementById("clearFiles").hidden = true;
+        } else if (page === "Trash") {
+            filesPage.hidden = false;
+            document.getElementById("filesHeading").textContent = "Trash";
+            document.getElementById("filesDescription").textContent = "Restore or permanently delete files.";
+            document.getElementById("clearFiles").hidden = true;
+        } else if (pageInformation[page]) {
+            const info = pageInformation[page];
+            navigationPage.hidden = false;
+            document.getElementById("navigationTitle").textContent = page;
+            document.getElementById("navigationDescription").textContent = info.description;
+            document.getElementById("navigationIcon").textContent = info.icon;
+            document.getElementById("navigationEmptyTitle").textContent = info.title;
+            document.getElementById("navigationEmptyDescription").textContent = info.message;
+        }
+
+        renderFiles();
+    }
+
+    navLinks.forEach(function(link) {
+        link.addEventListener("click", function(event) {
+            event.preventDefault();
+            showPage(link.dataset.page);
+        });
+    });
+
+    showPage("Overview");
+
+</script>
+
+</body>
+</html>
