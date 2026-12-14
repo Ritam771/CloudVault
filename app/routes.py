@@ -1,5 +1,4 @@
-import os
-from datetime import datetime
+from io import BytesIO
 from flask import (
     Blueprint,
     render_template,
@@ -7,57 +6,33 @@ from flask import (
     redirect,
     url_for,
     flash,
-    current_app,
-    send_from_directory,
+    send_file,
 )
 from werkzeug.utils import secure_filename
+from botocore.exceptions import ClientError, NoCredentialsError
+from app.s3_service import (
+    upload_file_to_s3,
+    list_s3_files,
+    get_s3_file_stream,
+    delete_file_from_s3,
+)
 
 main = Blueprint("main", __name__)
 
 
-def format_size(size_bytes):
-    if size_bytes == 0:
-        return "0 Bytes"
-    units = ["Bytes", "KB", "MB", "GB"]
-    i = 0
-    size = float(size_bytes)
-    while size >= 1024 and i < len(units) - 1:
-        size /= 1024
-        i += 1
-    return f"{size:.2f} {units[i]}"
-
-
 @main.route("/")
 def home():
-    upload_folder = current_app.config["UPLOAD_FOLDER"]
-    file_list = []
-    total_bytes = 0
-
-    for filename in os.listdir(upload_folder):
-        filepath = os.path.join(upload_folder, filename)
-        if os.path.isfile(filepath):
-            stats = os.stat(filepath)
-            total_bytes += stats.st_size
-            ext = os.path.splitext(filename)[1].upper().lstrip(".") or "FILE"
-            modified = datetime.fromtimestamp(stats.st_mtime).strftime("%Y-%m-%d %H:%M")
-
-            file_list.append({
-                "name": filename,
-                "type": ext,
-                "size_bytes": stats.st_size,
-                "size": format_size(stats.st_size),
-                "modified": modified,
-                "timestamp": stats.st_mtime,
-            })
-
-    # Sort newest first so Recent Files shows latest uploads on top
-    file_list.sort(key=lambda x: x["timestamp"], reverse=True)
+    try:
+        file_list, total_bytes, total_storage = list_s3_files()
+    except (ClientError, NoCredentialsError, ValueError) as e:
+        flash(f"AWS S3 connection error: {e}", "error")
+        file_list, total_bytes, total_storage = [], 0, "0 Bytes"
 
     return render_template(
         "index.html",
         files=file_list,
         total_files=len(file_list),
-        total_storage=format_size(total_bytes),
+        total_storage=total_storage,
         total_bytes=total_bytes,
     )
 
@@ -80,38 +55,42 @@ def upload_file():
         flash("Invalid filename.", "error")
         return redirect(url_for("main.home"))
 
-    upload_path = os.path.join(current_app.config["UPLOAD_FOLDER"], filename)
-    file.save(upload_path)
+    try:
+        upload_file_to_s3(file, filename)
+        flash(f"'{filename}' uploaded to AWS S3 successfully!", "success")
+    except (ClientError, NoCredentialsError, ValueError) as e:
+        flash(f"Upload failed: {e}", "error")
 
-    flash(f"'{filename}' uploaded successfully!", "success")
     return redirect(url_for("main.home"))
 
 
 @main.route("/download/<path:filename>")
 def download_file(filename):
     safe_name = secure_filename(filename)
-    upload_folder = current_app.config["UPLOAD_FOLDER"]
-    file_path = os.path.join(upload_folder, safe_name)
 
-    if not os.path.isfile(file_path):
-        flash("File not found.", "error")
+    try:
+        body, content_type = get_s3_file_stream(safe_name)
+        file_data = BytesIO(body.read())
+        return send_file(
+            file_data,
+            mimetype=content_type,
+            as_attachment=True,
+            download_name=safe_name,
+        )
+    except ClientError:
+        flash("File not found in S3.", "error")
         return redirect(url_for("main.home"))
-
-    # as_attachment=True forces browser download instead of opening inline
-    return send_from_directory(upload_folder, safe_name, as_attachment=True)
 
 
 @main.route("/delete/<path:filename>", methods=["POST"])
 def delete_file(filename):
     safe_name = secure_filename(filename)
-    upload_folder = current_app.config["UPLOAD_FOLDER"]
-    file_path = os.path.join(upload_folder, safe_name)
 
-    if os.path.isfile(file_path):
-        os.remove(file_path)
-        flash(f"'{safe_name}' deleted permanently.", "success")
-    else:
-        flash("File not found.", "error")
+    try:
+        delete_file_from_s3(safe_name)
+        flash(f"'{safe_name}' deleted from S3.", "success")
+    except (ClientError, NoCredentialsError, ValueError) as e:
+        flash(f"Delete failed: {e}", "error")
 
     return redirect(url_for("main.home"))
 
